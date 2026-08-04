@@ -24,6 +24,18 @@ The cloud infrastructure is managed using Terraform and is defined in the [`terr
 
 There is a Terraform configuration for each environment (dev/test/prod) under [`terraform/envs`](terraform/envs/).
 
+## Vertex AI Custom Code Service Agent
+
+The `vertex_deployment` module grants `roles/artifactregistry.reader` to the [Vertex AI Custom Code Service Agent](https://cloud.google.com/vertex-ai/docs/general/access-control#service-agents) (`service-<project number>@gcp-sa-aiplatform-cc.iam.gserviceaccount.com`) so that Vertex AI can pull training and prediction images when running pipelines.
+
+Google creates this agent only the first time custom training code runs in a project — enabling `aiplatform.googleapis.com` is not enough, and there is no API to create it directly. In a brand new project the Terraform apply would therefore fail with:
+
+```
+Error: ... Service account service-<project number>@gcp-sa-aiplatform-cc.iam.gserviceaccount.com does not exist.
+```
+
+To avoid this, [`scripts/bootstrap_cc_service_agent.sh`](../scripts/bootstrap_cc_service_agent.sh) submits a throwaway `CustomJob` to force the agent into existence, then cancels the job. It runs automatically as part of `make deploy` and as the first step of [`cloudbuild/terraform-apply.yaml`](../cloudbuild/terraform-apply.yaml). Once the agent exists the script is a no-op, so it is safe to run on every deployment.
+
 ## Schedule pipelines
 
 Vertex Pipelines are scheduled with the Vertex AI [`PipelineJobSchedule`](https://cloud.google.com/vertex-ai/docs/pipelines/schedule-pipeline-run) API.

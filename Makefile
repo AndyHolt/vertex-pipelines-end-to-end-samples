@@ -28,6 +28,7 @@ deploy: ## Deploy infrastructure to your project. This runs Terraform plan and a
 	if [ "$(auto-approve)" = "true" ]; then \
 		AUTO_APPROVE_FLAG="-auto-approve"; \
 	fi; \
+	./scripts/bootstrap_cc_service_agent.sh ${VERTEX_PROJECT_ID} ${VERTEX_LOCATION} && \
 	cd terraform/envs/$(env) && \
 	terraform init -backend-config='bucket=${VERTEX_PROJECT_ID}-tfstate' && \
 	terraform apply -var 'project_id=${VERTEX_PROJECT_ID}' -var 'region=${VERTEX_LOCATION}' -var 'dataset_id=${BQ_DATASET_ID}' $$AUTO_APPROVE_FLAG
