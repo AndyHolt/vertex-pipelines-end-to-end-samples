@@ -74,8 +74,14 @@ Before your CI/CD pipelines can deploy the infrastructure, you will need to set 
 ```bash
 export DEV_PROJECT_ID=my-dev-gcp-project
 export DEV_LOCATION=europe-west2
-gsutil mb -l $DEV_LOCATION -p $DEV_PROJECT_ID --pap=enforced gs://$DEV_PROJECT_ID-tfstate && \
-  gsutil ubla set on gs://$DEV_PROJECT_ID-tfstate
+gcloud storage buckets create gs://$DEV_PROJECT_ID-tfstate \
+  --project=$DEV_PROJECT_ID \
+  --location=$DEV_LOCATION \
+  --uniform-bucket-level-access \
+  --public-access-prevention && \
+gcloud storage buckets add-iam-policy-binding gs://$DEV_PROJECT_ID-tfstate \
+  --member="user:$(gcloud config get-value account)" \
+  --role="roles/storage.objectAdmin"
 ```
 
 Enable APIs in admin project:
@@ -96,7 +102,6 @@ It describes the scheduling of pipelines and how to tear down infrastructure.
 
 ```bash
 pyenv install --skip-existing 3.12.8                  # install Python 3.12.8
-poetry config virtualenvs.prefer-active-python true   # configure Poetry
 make install                                          # install Python dependencies
 cd pipelines && poetry run pre-commit install         # install pre-commit hooks
 cp env.sh.example env.sh
@@ -143,6 +148,16 @@ When scheduling is enabled, any previous schedule for that pipeline type is auto
 ## Run
 
 This repository contains example ML training and prediction pipelines which are explained in [this guide](docs/Pipelines.md).
+
+**Load Chicago taxi data:** The example pipelines read from `${PROJECT}.chicago_taxi_trips.taxi_trips`. The public source table (`bigquery-public-data.chicago_taxi_trips.taxi_trips`) lives in the **US** multi-region and cannot be queried from other BigQuery regions (for example `europe-west2`). Unless you run BigQuery in `US`, copy a filtered slice into your regional dataset before the first pipeline run:
+
+```bash
+export DEV_PROJECT_ID=my-dev-gcp-project
+export DEV_LOCATION=europe-west2
+./scripts/setup_chicago_taxi_data.sh
+```
+
+This creates `${DEV_PROJECT_ID}.chicago_taxi_trips.taxi_trips` in `${DEV_LOCATION}` via a US staging table and a BigQuery Data Transfer Service cross-region copy. Skip this step only if your pipeline BigQuery location is `US` and you point `bq_source_uri` at the public dataset (or an equivalent US table).
 
 **Customise the training configuration:** All training configuration lives in two files — you should not need to change anything else to swap model type, hyperparameters, preprocessing, or evaluation metric:
 

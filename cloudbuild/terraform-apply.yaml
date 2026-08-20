@@ -15,6 +15,15 @@
 
 steps:
 
+  # The Vertex AI Custom Code Service Agent must exist before Terraform can grant it
+  # Artifact Registry access, and Google only creates it once custom code has run
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - scripts/bootstrap_cc_service_agent.sh
+      - ${_PROJECT_ID}
+      - ${_REGION}
+
   # Apply terraform
   - name: hashicorp/terraform:1.4.0
     dir: /workspace/${_ENV_DIRECTORY}
